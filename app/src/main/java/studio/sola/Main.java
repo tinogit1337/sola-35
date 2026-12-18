@@ -22,7 +22,9 @@ public final class Main extends Activity {
     Shutter shutter;
     Panel ui;
     SharedPreferences prefs;
-    boolean active,front,busy,torch;
+    boolean active,front,torch;
+    volatile boolean busy;
+    volatile long opened;
     volatile float zoom=1,min=1,max=1;
     volatile int angle;
     volatile boolean flash;
@@ -48,7 +50,7 @@ public final class Main extends Activity {
         cameraThread.start();cam=new Handler(cameraThread.getLooper());
         prefs=getSharedPreferences("roll",MODE_PRIVATE);
         FrameLayout root=new FrameLayout(this);
-        root.setBackgroundColor(0xff101011);
+        root.setBackgroundColor(0xfff3e7d0);
         ui=new Panel(this);
         finder=new Finder(this,ui.current());
         root.addView(finder,new FrameLayout.LayoutParams(1,1));root.addView(ui);
@@ -64,8 +66,8 @@ public final class Main extends Activity {
     public void onRequestPermissionsResult(int code,String[] p,int[] r){
         super.onRequestPermissionsResult(code,p,r);if(granted())restart();else ui.invalidate();
     }
-    protected void onResume(){super.onResume();active=true;finder.onResume();orientation.enable();restart();}
-    protected void onPause(){active=false;orientation.disable();cam.post(this::close);finder.onPause();super.onPause();}
+    protected void onResume(){super.onResume();active=true;opened=SystemClock.elapsedRealtime();finder.onResume();orientation.enable();restart();Updates.resume(this);}
+    protected void onPause(){active=false;Updates.pause(this);orientation.disable();cam.post(this::close);finder.onPause();super.onPause();}
     protected void onDestroy(){shutter.release();cameraThread.quitSafely();lab.shutdown();super.onDestroy();}
     void close(){
         generation++;

@@ -1,0 +1,50 @@
+name: Private Android updates
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sola-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOLA_VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Choose an increasing Android version
+        run: |
+          echo "SOLA_VERSION=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "SOLA_LABEL=1.2.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - name: Build unsigned release
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Sign and verify the existing Sola identity
+        env:
+          KEY_B64: ${{ secrets.SOLA_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.SOLA_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/sola.keystore"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          signer="$ANDROID_HOME/build-tools/35.0.1/apksigner"
+          if [ ! -x "$signer" ]; then signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"; fi
+          "$signer" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass env:STORE_PASS --key-pass env:STORE_PASS --out Sola35.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --print-certs Sola35.apk | grep -F 'certificate SHA-256 digest: 289ad0753e5835544b9de277b2c320eeac5027ba2282a0f1931aefa475663c12'
+      - name: Publish to this private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-$SOLA_VERSION" Sola35.apk --target "$GITHUB_SHA" --title "Sola 35 · $SOLA_LABEL" --notes "Automatic build from $GITHUB_SHA" --latest

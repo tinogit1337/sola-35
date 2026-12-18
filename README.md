@@ -1,5 +1,14 @@
-# Sola 35 · 1.1
-A color-only Android camera. The APK is a debug-signed local build. Open it on your phone to install, then grant camera access. Requires Android 10 or later and OpenGL ES 3.0. All processing happens locally. There is no network permission.
+# Sola 35 · 1.2
+A color-only Android camera. Release builds retain the original app signing identity. Open it on your phone to install, then grant camera access. Requires Android 10 or later and OpenGL ES 3.0. Photos are processed locally. Network access is used for private GitHub updates.
+
+## Private updates
+1. Install Sola35.apk from the [latest private release](https://github.com/tinogit1337/sola-35/releases/latest). Open it and tap **Sola 35** in the top left.
+2. Tap **Get token**. In GitHub, sign in as the repository owner. Under **Only select repositories**, select just **sola-35**. Grant **Contents** read-only and the required metadata access. Choose an expiration date. Generate the fine-grained token.
+3. Copy the token directly into Sola on your own phone. Tap **Connect**, then allow Sola to install app updates when Android asks. Keep the token out of chat and source control. The phone encrypts it with Android Keystore.
+4. Sola checks on launch with a ten-minute cooldown and requests a periodic background check about every six hours, subject to Android scheduling and network availability. Tap **Sola 35 → Check now** to check immediately. Android may request installation confirmation. A successful update can close the app.
+5. For an expired token, tap **Disconnect** and connect a replacement. Revoke the old token in GitHub settings. Disconnect also stops automatic checks.
+
+Push committed code to main to trigger Private Android updates. GitHub Actions creates a release named build-N, signed with SOLA_KEYSTORE_BASE64 and SOLA_STORE_PASSWORD. Keep the repository private. Protect write access, since changes to a workflow can access its secrets. Only install releases signed with the original certificate. Local uncommitted edits and camera slider changes do not publish releases.
 
 ## Shutter feedback
 When exposure starts, a soft two-part shutter sound plays with a brief vibration. Silent and vibrate modes mute the sound. Touch feedback follows Android settings. Devices without amplitude control use a single system tap. The wave file is bundled in the app. Run python3 shutter.py at the project root to regenerate it.

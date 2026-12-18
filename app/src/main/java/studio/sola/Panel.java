@@ -11,8 +11,12 @@ import java.util.*;
 final class Panel extends View {
     final Main a;
     final Paint p=new Paint(3);
-    static final int PAPER=0xfffff8ec,GOLD=0xffffbb51,GREY=0xffaaa9a7,INK=0xff101011;
+    static final int DARK=0xff402f25,RED=0xffba4128,GREY=0xff806954,CREAM=0xfff3e7d0;
     final Typeface bold=Typeface.create("sans-serif-medium",0),mono=Typeface.MONOSPACE;
+    final Typeface print=Typeface.create("serif",Typeface.NORMAL);
+    final String[] moods={"夕暮れ","日常","新緑","春霞","街角","路地裏","思い出","晴れ間","木漏れ日","薄明かり","映画"};
+    final String[] translations={"露出","暖かさ","色合い","彩度","コントラスト","シャドウ","ハイライト","粒状感","強さ"};
+    final Paint paper=new Paint();
     final int[][] settings=new int[Film.names.length][];
     int film,mode=-1;
     float scale,w,h,top,end,base,shutter,pos,fx,fy,downX,downY,start;
@@ -22,6 +26,16 @@ final class Panel extends View {
     ScaleGestureDetector pinch;
     Panel(Main main){
         super(main);a=main;
+        // A single tiled paper texture stays outside the photographic image.
+        Bitmap tile=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
+        Random random=new Random(35);
+        int[] pixels=new int[192*192];
+        for(int i=0;i<pixels.length;i++){
+            int d=(int)Math.max(-14,Math.min(10,random.nextGaussian()*4));
+            pixels[i]=Color.rgb(243+d,231+d,208+d);
+        }
+        tile.setPixels(pixels,0,192,0,0,192,192);
+        paper.setShader(new BitmapShader(tile,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT));
         film=a.prefs.getInt("film",0);grid=a.prefs.getBoolean("grid",false);pos=film;
         for(int i=0;i<settings.length;i++){
             settings[i]=Film.defaults.clone();
@@ -65,71 +79,92 @@ final class Panel extends View {
     protected void onDraw(Canvas c){
         c.scale(scale,scale);c.translate((w-390)/2,0);
         long now=android.os.SystemClock.uptimeMillis();
+        c.drawRect((390-w)/2,0,(390+w)/2,top,paper);
+        c.drawRect((390-w)/2,end,(390+w)/2,h,paper);
         float t=top*.55f;
-        for(int i=0;i<16;i++){line(c,30,t-6,30,t-12,GOLD,1.9f);c.rotate(22.5f,30,t);}
-        label(c,"S O L A",78,t,15,PAPER,bold);label(c,"35",119,t,12,GOLD,mono);
+        c.save();c.translate(34,t);
+        circle(c,0,-2,13,RED,0);
+        Path hills=new Path();hills.moveTo(-17,5);hills.quadTo(-10,-5,3,5);
+        hills.quadTo(10,0,17,5);hills.lineTo(17,14);hills.lineTo(-17,14);hills.close();
+        pen(CREAM,0);c.drawPath(hills,p);
+        hills.reset();hills.moveTo(-16,7);hills.quadTo(-9,-2,3,7);hills.quadTo(10,2,16,6);
+        pen(DARK,1.8f);c.drawPath(hills,p);
+        line(c,-10,10,-3,10,DARK,1.2f);line(c,-2,13,5,13,DARK,1.2f);c.restore();
+        label(c,"Sola",78,t-1,24,DARK,print);
+        label(c,"35",113,t,13,RED,mono);
+        line(c,131,t-8,131,t+8,0x55755739,1);
+        label(c,"そら",152,t,12,GREY,print);
         label(c,"4 ∶ 3",232,t,13,GREY,bold);
-        int color=grid?GOLD:PAPER;
+        int color=grid?RED:DARK;
         for(int i:new int[]{-4,4}){line(c,298+i,t-10,298+i,t+10,color,1.6f);line(c,288,t+i,308,t+i,color,1.6f);}
         c.save();c.translate(356,t);
         Path bolt=new Path();bolt.moveTo(3,-11);bolt.lineTo(-8,1);bolt.lineTo(-1,1);bolt.lineTo(-3,11);bolt.lineTo(8,-1);bolt.lineTo(1,-1);bolt.close();
-        pen(a.torch?GOLD:a.flash?PAPER:GREY,a.torch?0:1.55f);c.drawPath(bolt,p);
-        if(!a.torch)line(c,-10,-10,10,10,a.flash?PAPER:GREY,1.6f);c.restore();
+        pen(a.torch?RED:a.flash?DARK:GREY,a.torch?0:1.55f);c.drawPath(bolt,p);
+        if(!a.torch)line(c,-10,-10,10,10,a.flash?DARK:GREY,1.6f);c.restore();
         if(grid)for(int j=1;j<=2;j++){
             line(c,130*j,top,130*j,end,0x68ffffff,.7f);
             line(c,0,top+520*j/3f,390,top+520*j/3f,0x68ffffff,.7f);
         }
-        if(!a.granted())label(c,"Tap the shutter to allow camera access",195,top+255,16,PAPER,bold);
+        if(!a.granted())label(c,"Tap the shutter to allow camera access",195,top+255,16,CREAM,bold);
         if(now-focusTime<1100){
             float r=29+13*Math.max(0,1-(now-focusTime)/200f);
-            c.save();c.clipRect(0,top,390,end);pen(GOLD,1.5f);c.drawRoundRect(fx-r,fy-r,fx+r,fy+r,6,6,p);c.restore();postInvalidateOnAnimation();
+            c.save();c.clipRect(0,top,390,end);pen(0xffffd09a,1.5f);c.drawRoundRect(fx-r,fy-r,fx+r,fy+r,6,6,p);c.restore();postInvalidateOnAnimation();
         }
         float[] z=lenses();float cy=end-37;
         if(a.max>1){
             float radius=z.length*21+3;
-            pen(0x940a0a0b,0);c.drawRoundRect(195-radius,cy-21,195+radius,cy+21,24,24,p);
+            pen(0xad271a13,0);c.drawRoundRect(195-radius,cy-21,195+radius,cy+21,24,24,p);
             int best=0;for(int j=1;j<z.length;j++)if(Math.abs(a.zoom-z[j])<Math.abs(a.zoom-z[best]))best=j;
             for(int j=0;j<z.length;j++){
                 float x=195+42*(j-(z.length-1)/2f);
                 if(best==j)circle(c,x,cy,17,0x55ffffff,0);
-                label(c,best==j?decimal(a.zoom)+"×":decimal(z[j]),x,cy,12,best==j?GOLD:PAPER,bold);
+                label(c,best==j?decimal(a.zoom)+"×":decimal(z[j]),x,cy,12,best==j?0xffffc57a:CREAM,bold);
             }
         }
-        if(now-blinkTime<185){pen(((int)(180*(1-(now-blinkTime)/185f)))<<24,0);c.drawRect(0,top,390,end,p);postInvalidateOnAnimation();}
+        if(now-blinkTime<185){pen((((int)(180*(1-(now-blinkTime)/185f)))<<24)|0x2d170f,0);c.drawRect(0,top,390,end,p);postInvalidateOnAnimation();}
         float row=base+29;
-        box(c,34,row,19,0xff242426);box(c,356,row,19,mode<0?0xff242426:GOLD);
-        pen(mode<0?GOLD:PAPER,1.5f);c.drawRoundRect(24,row-8,44,row+8,2,2,p);
-        for(int i=-1;i<2;i++)for(int j:new int[]{-1,1})line(c,34+i*6,row+j*5,34+i*6,row+j*5.5f,mode<0?GOLD:PAPER,2);
+        box(c,34,row,19,0xffe6d6ba);box(c,356,row,19,mode<0?0xffe6d6ba:RED);
+        pen(mode<0?RED:DARK,1.5f);c.drawRoundRect(24,row-8,44,row+8,2,2,p);
+        for(int i=-1;i<2;i++)for(int j:new int[]{-1,1})line(c,34+i*6,row+j*5,34+i*6,row+j*5.5f,mode<0?RED:DARK,2);
         for(int j=-1;j<=1;j++){
             float y=row+j*6,x=356+(j==0?4:-4);
-            line(c,347,y,365,y,mode<0?PAPER:INK,1.5f);circle(c,x,y,2.4f,mode<0?PAPER:INK,0);
+            line(c,347,y,365,y,mode<0?DARK:CREAM,1.5f);circle(c,x,y,2.4f,mode<0?DARK:CREAM,0);
         }
-        if(mode<0)label(c,Film.names[film],195,row,21,PAPER,bold);
+        label(c,mode<0?moods[film]:translations[mode],195,row-13,10.5f,RED,print);
+        if(mode<0)label(c,Film.names[film],195,row+5,20,DARK,print);
         else{
             label(c,"‹",88,row,23,GREY,bold);label(c,"›",302,row,23,GREY,bold);
-            label(c,Film.controls[mode],195,row,18,PAPER,bold);
+            label(c,Film.controls[mode],195,row+5,18,DARK,print);
         }
         dial(c);
         float y=shutter;
-        circle(c,195,y,38,PAPER,2.3f);circle(c,195,y,a.busy?25:32,a.busy?GOLD:PAPER,0);
-        if(a.busy){pen(GOLD,3);c.drawArc(157,y-38,233,y+38,now%800*.45f,95,false,p);postInvalidateOnAnimation();}
-        box(c,58,y,24,0xff29292b);
+        circle(c,195,y+2,39,0x20563522,0);
+        circle(c,195,y,39,0xfffcf4e2,0);circle(c,195,y,39,0xff917458,1.2f);
+        circle(c,195,y,35,0xffd7c09d,1.2f);
+        float radius=a.busy?26:31;
+        circle(c,195,y+1,radius,0xff85331f,0);
+        pen(RED,0);
+        p.setShader(new LinearGradient(195,y-radius,195,y+radius,0xffdf6645,0xffbd4027,Shader.TileMode.CLAMP));
+        c.drawCircle(195,y-1,radius,p);p.setShader(null);
+        pen(0x66ffdfb4,1);c.drawArc(195-radius+2,y-radius+1,195+radius-2,y+radius-3,201,127,false,p);
+        if(a.busy){pen(RED,3);c.drawArc(157,y-38,233,y+38,now%800*.45f,95,false,p);postInvalidateOnAnimation();}
+        box(c,58,y,24,0xffe0cbae);
         if(a.thumb!=null){
             c.save();Path clip=new Path();clip.addRoundRect(34,y-24,82,y+24,10,10,Path.Direction.CW);c.clipPath(clip);
             Bitmap b=a.thumb;float factor=48f/Math.min(b.getWidth(),b.getHeight());float dx=b.getWidth()*factor/2,dy=b.getHeight()*factor/2;
             c.drawBitmap(b,null,new RectF(58-dx,y-dy,58+dx,y+dy),p);c.restore();
         }else{
-            pen(PAPER,1.6f);c.drawRoundRect(47,y-10,69,y+10,3,3,p);circle(c,54,y-4,2,PAPER,0);
-            line(c,48,y+7,60,y-2,PAPER,1.5f);line(c,60,y-2,68,y+5,PAPER,1.5f);
+            pen(DARK,1.6f);c.drawRoundRect(47,y-10,69,y+10,3,3,p);circle(c,54,y-4,2,DARK,0);
+            line(c,48,y+7,60,y-2,DARK,1.5f);line(c,60,y-2,68,y+5,DARK,1.5f);
         }
-        circle(c,332,y,25,0xff262628,0);
-        for(int i=0;i<2;i++){pen(PAPER,2);c.drawArc(321,y-11,343,y+11,190,135,false,p);
-            line(c,341,y-6,341,y-12,PAPER,2);line(c,341,y-6,335,y-6,PAPER,2);c.rotate(180,332,y);}
+        circle(c,332,y,25,0xffe6d6ba,0);
+        for(int i=0;i<2;i++){pen(DARK,2);c.drawArc(321,y-11,343,y+11,190,135,false,p);
+            line(c,341,y-6,341,y-12,DARK,2);line(c,341,y-6,335,y-6,DARK,2);c.rotate(180,332,y);}
     }
     float step(){return mode<0?61:27;}
     void dial(Canvas c){
         float pivot=base+490;
-        c.save();c.clipRect(0,base+50,390,shutter-42);
+        c.save();c.clipRect(0,base+50,390,shutter-40);
         for(int j=-36;j<=36;j++){
             int div=mode<0?10:4;
             int k=Math.round(pos)*div+j;
@@ -138,7 +173,7 @@ final class Panel extends View {
             c.save();c.rotate(dx*.134f,195,pivot);
             float fade=1-Math.abs(dx)/206;
             boolean major=k%div==0,selected=major&&Math.abs(diff)<.5;
-            int col=selected?GOLD:Color.argb((int)(fade*(major?245:155)),210,210,207);
+            int col=selected?RED:Color.argb((int)(Math.sqrt(fade)*(major?255:174)),70,48,30);
             line(c,195,base+66,195,base+(major?85:k%5==0?79:73),col,major?2:1);
             if(major&&(mode<0||k/div%2==0||selected)){
                 int n=k/div;
@@ -147,7 +182,7 @@ final class Panel extends View {
             }
             c.restore();
         }
-        Path tri=new Path();tri.moveTo(190,base+52);tri.lineTo(200,base+52);tri.lineTo(195,base+60);tri.close();pen(GOLD,0);c.drawPath(tri,p);c.restore();
+        Path tri=new Path();tri.moveTo(190,base+52);tri.lineTo(200,base+52);tri.lineTo(195,base+60);tri.close();pen(RED,0);c.drawPath(tri,p);c.restore();
     }
     int low(){return mode==8?0:-10;}
     float limit(float v){return mode<0?v:Math.max(low(),Math.min(10,v));}
@@ -184,7 +219,7 @@ final class Panel extends View {
         if(drag){snap(tap?start+(x-195)/step():pos);return true;}
         if(!tap)return true;
         if(y<top){
-            if(x>328&&a.flash){a.torch=!a.torch;a.cam.post(a::repeat);}
+            if(x<175)Updates.settings(a);else if(x>328&&a.flash){a.torch=!a.torch;a.cam.post(a::repeat);}
             else if(x>265&&x<328){grid=!grid;persist();}
         }else if(y<end){
             float[] z=lenses();int i=(int)Math.floor((x-195)/42+z.length/2f);
