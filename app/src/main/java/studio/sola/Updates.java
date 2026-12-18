@@ -70,9 +70,15 @@ public final class Updates {
     static void settings(Main a){
         boolean linked=prefs(a).contains("access");
         String status=prefs(a).getString("status","Waiting for the first check.");
-        AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle("Sola 35   ·   更新")
+        int pad=Math.round(22*a.getResources().getDisplayMetrics().density);
+        TextView heading=new TextView(a);
+        heading.setPadding(pad,pad,pad,pad/3);
+        heading.setTypeface(android.graphics.Typeface.SERIF);
+        heading.setTextColor(Panel.DARK);heading.setTextSize(23);
+        heading.setText("Sola 35   ·   更新");
+        AlertDialog.Builder b=new AlertDialog.Builder(a,android.R.style.Theme_Material_Light_Dialog_Alert).setCustomTitle(heading)
             .setMessage(linked?"Private GitHub updates\n"+status+"\n\n"+(allowed(a)?"Automatic checks are on.":"Allow Sola to install its own updates."):
-                "Connect tinogit1337/sola-35 with a fine-grained GitHub token. Select only sola-35 and Contents read-only. Paste it here once. No photos leave your phone.");
+                "Use a fine-grained GitHub token to receive private updates. Select only sola-35 and give Contents read-only access.\n\nPaste the token below. Your photos stay on this device.");
         if(linked){
             b.setPositiveButton(allowed(a)?"Check now":"Allow updates",(d,i)->{
                 if(!allowed(a))permission(a);else worker.execute(()->check(a.getApplicationContext(),true,null));
@@ -82,10 +88,13 @@ public final class Updates {
                 worker.execute(()->{try{KeyStore k=KeyStore.getInstance("AndroidKeyStore");k.load(null);k.deleteEntry(ALIAS);}catch(Exception ignored){}});
             });
         }else{
-            EditText input=new EditText(a);input.setSingleLine(true);input.setHint("github_pat_…");
+            EditText input=new EditText(b.getContext());input.setSingleLine(true);input.setHint("github_pat_…");
             input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
             input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-            b.setView(input).setNeutralButton("Get token",(d,i)->{
+            input.setTextColor(Panel.DARK);input.setHintTextColor(Panel.GREY);
+            input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Panel.RED));
+            FrameLayout panel=new FrameLayout(a);panel.setPadding(pad,0,pad,0);panel.addView(input);
+            b.setView(panel).setNeutralButton("Get token",(d,i)->{
                 try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/settings/personal-access-tokens/new?name=Sola+35&target_name=tinogit1337&contents=read")));}
                 catch(ActivityNotFoundException e){a.message("Open GitHub developer settings in a browser.");}
             }).setPositiveButton("Connect",(d,i)->{
@@ -94,7 +103,18 @@ public final class Updates {
                 worker.execute(()->check(a.getApplicationContext(),true,t));
             });
         }
-        b.setNegativeButton("Close",null).show();
+        AlertDialog dialog=b.setNegativeButton("Close",null).create();
+        android.graphics.drawable.GradientDrawable sheet=new android.graphics.drawable.GradientDrawable();
+        sheet.setColor(Panel.CREAM);sheet.setCornerRadius(pad*.8f);
+        dialog.getWindow().setBackgroundDrawable(sheet);
+        if(!linked)dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+        TextView message=dialog.findViewById(android.R.id.message);
+        if(message!=null){message.setTextColor(Panel.DARK);message.setTextSize(15);}
+        for(int id:new int[]{-1,-2,-3}){
+            Button button=dialog.getButton(id);
+            if(button!=null){button.setTextColor(Panel.RED);button.setAllCaps(false);}
+        }
     }
     private static void permission(Main a){
         try{a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())));}
