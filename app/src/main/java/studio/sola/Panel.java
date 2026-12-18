@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.*;
 import android.view.*;
 import android.view.animation.DecelerateInterpolator;
-import android.widget.FrameLayout;
+import android.widget.*;
 import java.util.*;
 
 final class Panel extends View {
@@ -18,7 +18,7 @@ final class Panel extends View {
     final String[] translations={"露出","暖かさ","色合い","彩度","コントラスト","シャドウ","ハイライト","粒状感","強さ"};
     final Paint paper=new Paint();
     final int[][] settings=new int[Film.names.length][];
-    int film,mode=-1;
+    int film,mode=-1,printStyle;
     float scale,w,h,top,end,base,shutter,pos,fx,fy,downX,downY,start;
     float headerScale,headerStart;
     int topInset;
@@ -38,6 +38,7 @@ final class Panel extends View {
         }
         tile.setPixels(pixels,0,192,0,0,192,192);
         paper.setShader(new BitmapShader(tile,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT));
+        printStyle=a.prefs.getInt("printStyle",PrintFrame.OFF);
         film=a.prefs.getInt("film",0);grid=a.prefs.getBoolean("grid",false);pos=film;
         for(int i=0;i<settings.length;i++){
             settings[i]=Film.defaults.clone();
@@ -132,7 +133,13 @@ final class Panel extends View {
         label(c,"35",113,t,13,RED,mono);
         line(c,131,t-8,131,t+8,0x55755739,1);
         label(c,"そら",152,t,12,GREY,print);
-        label(c,"4 ∶ 3",232,t,13,GREY,bold);
+        int frameColor=printStyle==PrintFrame.OFF?GREY:RED;
+        label(c,"4 ∶ 3",219,t,13,frameColor,bold);
+        pen(frameColor,1.45f);c.drawRoundRect(240,t-9,256,t+9,2,2,p);
+        if(printStyle!=PrintFrame.OFF){
+            pen(RED,0);c.drawRect(243,t-6,253,t+(printStyle==PrintFrame.CAPTION?3:6),p);
+            if(printStyle==PrintFrame.CAPTION)line(c,244,t+6,248,t+6,RED,1.3f);
+        }
         int color=grid?RED:DARK;
         for(int i:new int[]{-4,4}){line(c,298+i,t-10,298+i,t+10,color,1.6f);line(c,288,t+i,308,t+i,color,1.6f);}
         c.save();c.translate(356,t);
@@ -240,6 +247,40 @@ final class Panel extends View {
     void select(int m){
         if(anim!=null)anim.cancel();persist();mode=m;pos=m<0?film:settings[film][m];performHapticFeedback(3);invalidate();
     }
+    private void frameMenu(){
+        float dp=getResources().getDisplayMetrics().density;
+        int pad=Math.round(14*dp);
+        LinearLayout sheet=new LinearLayout(a);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(pad/2,pad/2,pad/2,pad/2);
+        int width=Math.min(getWidth()-2*pad,Math.round(266*dp));
+        PopupWindow window=new PopupWindow(sheet,width,ViewGroup.LayoutParams.WRAP_CONTENT,true);
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(CREAM);bg.setCornerRadius(16*dp);
+        window.setBackgroundDrawable(bg);window.setElevation(9*dp);window.setOutsideTouchable(true);
+        TextView title=new TextView(a);
+        title.setText("Print frame   ·   余白");title.setTypeface(print);
+        title.setTextSize(17);title.setTextColor(DARK);title.setPadding(pad,pad/2,pad,pad/2);
+        sheet.addView(title);
+        String[] options={"No border","White border","White border + caption"};
+        for(int i=0;i<options.length;i++){
+            int choice=i;
+            TextView item=new TextView(a);
+            item.setText((choice==printStyle?"●   ":"○   ")+options[i]);
+            item.setTextColor(choice==printStyle?RED:DARK);
+            item.setTextSize(15);item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setMinHeight(Math.round(48*dp));item.setPadding(pad,0,pad,0);
+            item.setOnClickListener(v->{
+                printStyle=choice;
+                a.prefs.edit().putInt("printStyle",choice).apply();
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                invalidate();window.dismiss();
+            });
+            sheet.addView(item);
+        }
+        int left=Math.round(getWidth()/2f+35*headerScale-width/2f);
+        window.showAtLocation(this,Gravity.TOP|Gravity.LEFT,Math.max(pad,Math.min(left,getWidth()-width-pad)),Math.round(top*scale));
+    }
     public boolean onTouchEvent(MotionEvent e){
         float x=e.getX()/scale-(w-390)/2,y=e.getY()/scale;
         if(e.getActionMasked()==0){
@@ -261,6 +302,7 @@ final class Panel extends View {
             if(e.getY()<headerStart)return true;
             x=195+(e.getX()-getWidth()*.5f)/headerScale;
             if(x<175)Updates.settings(a);else if(x>328&&a.flash){a.torch=!a.torch;a.cam.post(a::repeat);}
+            else if(x>=187&&x<=265)frameMenu();
             else if(x>265&&x<328){grid=!grid;persist();}
         }else if(y<end){
             float[] z=lenses();int i=(int)Math.floor((x-195)/42+z.length/2f);

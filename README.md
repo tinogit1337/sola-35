@@ -10,6 +10,11 @@ A color-only Android camera. Release builds retain the original app signing iden
 
 Push committed code to main to trigger Private Android updates. GitHub Actions creates a release named build-N, signed with SOLA_KEYSTORE_BASE64 and SOLA_STORE_PASSWORD. Keep the repository private. Protect write access, since changes to a workflow can access its secrets. Only install releases signed with the original certificate. Local uncommitted edits and camera slider changes do not publish releases.
 
+## Print frame · 余白
+Tap the **4 ∶ 3** frame icon in the top bar. Choose **No border** (default), **White border**, or **White border + caption**. Sola remembers your choice. The setting applies to new photos at shutter time. The preview shows the entire image without the paper. No existing photos change.
+
+White margins are added around the photograph after color processing. The captioned option adds a small sun mark, English and Japanese film names, and bilingual aperture, shutter and ISO labels below the photograph. Exposure values come from the camera capture and JPEG metadata. A dash means the camera did not supply the value. Only one JPEG is saved per capture, with your chosen frame included. Its outer dimensions grow to preserve the original image without cropping.
+
 ## Shutter feedback
 When exposure starts, a soft two-part shutter sound plays with a brief vibration. Silent and vibrate modes mute the sound. Touch feedback follows Android settings. Devices without amplitude control use a single system tap. The wave file is bundled in the app. Run python3 shutter.py at the project root to regenerate it.
 

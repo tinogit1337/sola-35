@@ -161,6 +161,8 @@ public final class Main extends Activity {
     void shoot(){
         if(!granted()){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));return;}
         if(busy||!active)return;
+        final int printStyle=ui.printStyle;
+        CompletableFuture<TotalCaptureResult> metadata=new CompletableFuture<>();
         busy=true;int number=++sequence;Film film=finder.film;ui.invalidate();
         ui.postDelayed(()->{if(busy&&sequence==number){busy=false;ui.invalidate();message("Capture timed out");}},15000);
         cam.post(()->{
@@ -175,7 +177,7 @@ public final class Main extends Activity {
                         if(image==null)return;
                         java.nio.ByteBuffer buf=image.getPlanes()[0].getBuffer();
                         byte[] bytes=new byte[buf.remaining()];buf.get(bytes);
-                        lab.execute(()->save(bytes,film,number));
+                        lab.execute(()->save(bytes,film,number,printStyle,metadata));
                     }catch(Exception e){finishShot(number,e);}
                 },cam);
                 session.capture(shot.build(),new CameraCaptureSession.CaptureCallback(){
@@ -187,6 +189,9 @@ public final class Main extends Activity {
                             }
                         });
                     }
+                    public void onCaptureCompleted(CameraCaptureSession s,CaptureRequest req,TotalCaptureResult result){
+                        metadata.complete(result);
+                    }
                     public void onCaptureFailed(CameraCaptureSession s,CaptureRequest req,CaptureFailure f){finishShot(number,new IOException("Capture failed"));}
                 },cam);
             }catch(Exception e){finishShot(number,e);}
@@ -195,7 +200,7 @@ public final class Main extends Activity {
     void finishShot(int n,Exception error){
         runOnUiThread(()->{if(sequence==n){busy=false;ui.invalidate();}if(error!=null)failure(error);});
     }
-    void save(byte[] bytes,Film film,int number){
+    void save(byte[] bytes,Film film,int number,int printStyle,CompletableFuture<TotalCaptureResult> metadata){
         ContentResolver cr=getContentResolver();Uri uri=null;
         try{
             ExifInterface src=new ExifInterface(new ByteArrayInputStream(bytes));
@@ -203,6 +208,16 @@ public final class Main extends Activity {
             options.inPreferredColorSpace=ColorSpace.get(ColorSpace.Named.SRGB);
             Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
             film.develop(bmp);
+            if(printStyle!=PrintFrame.OFF){
+                TotalCaptureResult result=null;
+                if(printStyle==PrintFrame.CAPTION){
+                    try{result=metadata.get(500,TimeUnit.MILLISECONDS);}
+                    catch(TimeoutException ignored){} // The JPEG still supplies EXIF on delayed devices.
+                }
+                Bitmap original=bmp;
+                try{bmp=PrintFrame.render(original,printStyle,film.index,src,result);}
+                finally{original.recycle();}
+            }
             ContentValues v=new ContentValues();
             v.put("_display_name","SOLA_"+System.currentTimeMillis()+"_"+Film.names[film.index].replace(" ","_")+".jpg");
             v.put("mime_type","image/jpeg");v.put("relative_path","DCIM/Camera");v.put("is_pending",1);
@@ -213,9 +228,10 @@ public final class Main extends Activity {
             }finally{bmp.recycle();}
             try(ParcelFileDescriptor file=cr.openFileDescriptor(uri,"rw")){
                 ExifInterface ex=new ExifInterface(file.getFileDescriptor());
-                for(String tag:new String[]{"Orientation","Make","Model","DateTime","DateTimeOriginal","FocalLength","ExposureTime","FNumber","PhotographicSensitivity"}){
+                for(String tag:new String[]{"Orientation","Make","Model","DateTime","DateTimeOriginal","FocalLength","ExposureTime","FNumber",ExifInterface.TAG_ISO_SPEED_RATINGS}){
                     String val=src.getAttribute(tag);if(val!=null)ex.setAttribute(tag,val);
                 }
+                if(printStyle!=PrintFrame.OFF)ex.setAttribute(ExifInterface.TAG_ORIENTATION,"1");
                 ex.setAttribute("Software","Sola 35 / "+Film.names[film.index]);ex.saveAttributes();
             }
             v.clear();v.put("is_pending",0);
