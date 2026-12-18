@@ -20,6 +20,8 @@ final class Panel extends View {
     final int[][] settings=new int[Film.names.length][];
     int film,mode=-1;
     float scale,w,h,top,end,base,shutter,pos,fx,fy,downX,downY,start;
+    float headerScale,headerStart;
+    int topInset;
     boolean grid,drag,pinched;
     long focusTime,blinkTime,downTime;
     ValueAnimator anim;
@@ -52,12 +54,44 @@ final class Panel extends View {
         for(int j=0;j<settings[film].length;j++)e.putInt(film+"_"+j,settings[film][j]);
         e.apply();
     }
-    protected void onSizeChanged(int x,int y,int oldX,int oldY){
-        scale=Math.min(x/390f,y/802f);w=x/scale;h=y/scale;
-        top=60+(h-802)*.20f;end=top+520;
-        base=end+(h-end-220)*.25f;shutter=h-65-(h-802)*.09f;
+    @Override public WindowInsets onApplyWindowInsets(WindowInsets insets){
+        // Keep the same clearance when the transient status bar appears in fullscreen.
+        int safe;
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            safe=insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()
+                |WindowInsets.Type.displayCutout()|WindowInsets.Type.captionBar()).top;
+        }else{
+            DisplayCutout cutout=insets.getDisplayCutout();
+            safe=Math.max(insets.getStableInsetTop(),cutout==null?0:cutout.getSafeInsetTop());
+        }
+        if(topInset!=safe){
+            topInset=safe;
+            layoutCamera(getWidth(),getHeight());
+        }
+        return insets;
+    }
+    @Override protected void onSizeChanged(int x,int y,int oldX,int oldY){
+        layoutCamera(x,y);
+    }
+    private void layoutCamera(int x,int y){
+        if(x<=0||y<=0)return;
+        // The header follows the phone width, even if a shorter screen needs a narrower finder.
+        headerStart=Math.max(topInset,24*getResources().getDisplayMetrics().density);
+        float usable=y-headerStart;
+        if(usable<=0)return;
+        headerScale=Math.min(x/390f,usable/680f);
+        float spare=Math.max(0,usable-804*headerScale);
+        float headerHeight=62*headerScale+Math.min(12*headerScale,spare*.2f);
+        float previewTop=headerStart+headerHeight;
+        scale=Math.min(x/390f,(y-previewTop)/742f);
+        w=x/scale;h=y/scale;
+        top=previewTop/scale;end=top+520;
+        float extra=Math.max(0,h-end-222);
+        base=end+.5f+extra*.25f;shutter=h-65-extra*.09f;
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.round(390*scale),Math.round(520*scale));
-        lp.leftMargin=(x-lp.width)/2;lp.topMargin=Math.round(top*scale);a.finder.setLayoutParams(lp);
+        lp.leftMargin=(x-lp.width)/2;lp.topMargin=Math.round(previewTop);
+        a.finder.setLayoutParams(lp);
+        invalidate();
     }
     void pen(int color,float width){p.setColor(color);p.setStyle(width==0?Paint.Style.FILL:Paint.Style.STROKE);p.setStrokeWidth(width);}
     void line(Canvas c,float x,float y,float u,float v,int color,float width){pen(color,width);c.drawLine(x,y,u,v,p);}
@@ -81,7 +115,11 @@ final class Panel extends View {
         long now=android.os.SystemClock.uptimeMillis();
         c.drawRect((390-w)/2,0,(390+w)/2,top,paper);
         c.drawRect((390-w)/2,end,(390+w)/2,h,paper);
-        float t=top*.55f;
+        c.save();
+        c.translate(195,top);
+        c.scale(headerScale/scale,headerScale/scale);
+        c.translate(-195,0);
+        float t=-(top*scale-headerStart)/(2*headerScale);
         c.save();c.translate(34,t);
         circle(c,0,-2,13,RED,0);
         Path hills=new Path();hills.moveTo(-17,5);hills.quadTo(-10,-5,3,5);
@@ -101,6 +139,7 @@ final class Panel extends View {
         Path bolt=new Path();bolt.moveTo(3,-11);bolt.lineTo(-8,1);bolt.lineTo(-1,1);bolt.lineTo(-3,11);bolt.lineTo(8,-1);bolt.lineTo(1,-1);bolt.close();
         pen(a.torch?RED:a.flash?DARK:GREY,a.torch?0:1.55f);c.drawPath(bolt,p);
         if(!a.torch)line(c,-10,-10,10,10,a.flash?DARK:GREY,1.6f);c.restore();
+        c.restore();
         if(grid)for(int j=1;j<=2;j++){
             line(c,130*j,top,130*j,end,0x68ffffff,.7f);
             line(c,0,top+520*j/3f,390,top+520*j/3f,0x68ffffff,.7f);
@@ -219,6 +258,8 @@ final class Panel extends View {
         if(drag){snap(tap?start+(x-195)/step():pos);return true;}
         if(!tap)return true;
         if(y<top){
+            if(e.getY()<headerStart)return true;
+            x=195+(e.getX()-getWidth()*.5f)/headerScale;
             if(x<175)Updates.settings(a);else if(x>328&&a.flash){a.torch=!a.torch;a.cam.post(a::repeat);}
             else if(x>265&&x<328){grid=!grid;persist();}
         }else if(y<end){
