@@ -1,14 +1,33 @@
 # Sola 35 · 1.2
-A color-only Android camera. Release builds retain the original app signing identity. Open it on your phone to install, then grant camera access. Requires Android 10 or later and OpenGL ES 3.0. Photos are processed locally. Network access is used for private GitHub updates.
+**Sola 35 is an early test project.** Try the Android app, share feedback, report bugs, and help improve the code through issues and pull requests. The camera and film looks are still being developed and tested on more devices.
 
-## Private updates
-1. Install Sola35.apk from the [latest private release](https://github.com/tinogit1337/sola-35/releases/latest). Open it and tap **Sola 35** in the top left.
-2. Tap **Get token**. In GitHub, sign in as the repository owner. Under **Only select repositories**, select just **sola-35**. Grant **Contents** read-only and the required metadata access. Choose an expiration date. Generate the fine-grained token.
-3. Copy the token directly into Sola on your own phone. Tap **Connect**, then allow Sola to install app updates when Android asks. Keep the token out of chat and source control. The phone encrypts it with Android Keystore.
-4. Sola checks on launch with a ten-minute cooldown and requests a periodic background check about every six hours, subject to Android scheduling and network availability. Tap **Sola 35 → Check now** to check immediately. Android may request installation confirmation. A successful update can close the app.
-5. For an expired token, tap **Disconnect** and connect a replacement. Revoke the old token in GitHub settings. Disconnect also stops automatic checks.
+I'm a software developer from Germany and photography is one of my hobbies. I used AI as a development assistant while building Sola. The color looks are inspired by Fujifilm film simulations and published recipes. They are original approximations of those looks, and their appearance depends on the phone and scene. Sola is an independent project and is not affiliated with Fujifilm or Kodak.
 
-Push committed code to main to trigger Private Android updates. GitHub Actions creates a release named build-N, signed with SOLA_KEYSTORE_BASE64 and SOLA_STORE_PASSWORD. Keep the repository private. Protect write access, since changes to a workflow can access its secrets. Only install releases signed with the original certificate. Local uncommitted edits and camera slider changes do not publish releases.
+I hope to release Sola on Google Play and the Apple App Store in the future. An iOS app has not yet been built, and store releases depend on development and approval. I am considering a future price of around €0.50 to help cover costs and support the project. Nothing has been finalized.
+
+Donations to support development are welcome. A donation link will be added when one is available. You can also help by testing the app, suggesting improvements, or contributing code.
+
+## Deutsch
+
+**Sola 35 befindet sich in einer frühen Testphase.** Probier die Android-App aus, melde Fehler und hilf gerne über Issues oder Pull Requests bei der Weiterentwicklung.
+
+Ich bin Softwareentwickler aus Deutschland und fotografiere in meiner Freizeit. Bei der Entwicklung habe ich KI als Hilfe eingesetzt. Die Filmstile orientieren sich an Fujifilm-Filmsimulationen und veröffentlichten Rezepten. Es sind eigene Annäherungen, deren Ergebnis vom Smartphone und Motiv abhängt. Das Projekt ist unabhängig von Fujifilm und Kodak.
+
+Ich möchte Sola später im Google Play Store und im Apple App Store veröffentlichen. Eine iOS-Version existiert noch nicht. Die Veröffentlichung hängt von der weiteren Entwicklung und den jeweiligen Freigaben ab. Als möglichen späteren Preis überlege ich etwa 50 Cent, um Kosten zu decken und das Projekt zu unterstützen. Das ist noch nicht entschieden.
+
+Spenden zur Unterstützung sind willkommen. Ein Spendenlink folgt, sobald einer verfügbar ist. Auch Tests, Feedback und Beiträge zum Code helfen mir sehr.
+
+## Try it
+
+Download the Android APK from [Releases](https://github.com/tinogit1337/sola-35/releases/latest). Open an [issue](https://github.com/tinogit1337/sola-35/issues) to report a problem or suggest an idea. Source code is available for inspection and contributions. No open-source license has been selected yet.
+
+A color-only Android camera. Release builds retain the original app signing identity. Open it on your phone to install, then grant camera access. Requires Android 10 or later and OpenGL ES 3.0. Photos are processed locally. Network access is used for GitHub update checks.
+
+## Updates
+
+Download new builds from [Releases](https://github.com/tinogit1337/sola-35/releases/latest). Android may ask you to confirm installation. The existing in-app updater was designed for private GitHub access and currently asks for a personal token. You can update using the release download without supplying a token.
+
+The main branch builds signed releases through GitHub Actions. Only trusted maintainers should have repository write access because release workflows can use signing secrets.
 
 ## Print frame · 余白
 Tap the **4 ∶ 3** frame icon in the top bar. Choose **No border** (default), **White border**, or **White border + caption**. Sola remembers your choice. The setting applies to new photos at shutter time. The preview shows the entire image without the paper. No existing photos change.
